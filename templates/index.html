@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5×5 Tic Tac Toe</title>
+  <style>
+    /* ── Reset & Base ──────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0f0f1a;
+      --surface:   #1a1a2e;
+      --border:    #2a2a4a;
+      --x-color:   #ff4d6d;
+      --o-color:   #4dd9ff;
+      --win-glow:  #ffd700;
+      --text:      #e2e2ff;
+      --muted:     #6868aa;
+      --btn-bg:    #252545;
+      --btn-hover: #35356a;
+      --radius:    12px;
+      --cell-size: min(80px, 16vw);
+      --gap:       6px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 20px;
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    h1 {
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, var(--x-color), var(--o-color));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: -12px;
+    }
+
+    /* ── Score Board ─────────────────────────────────────────── */
+    .scoreboard {
+      display: flex;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .score-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 28px;
+      text-align: center;
+      min-width: 90px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .score-card.active-x {
+      border-color: var(--x-color);
+      box-shadow: 0 0 18px rgba(255, 77, 109, 0.35);
+      transform: scale(1.06);
+    }
+
+    .score-card.active-o {
+      border-color: var(--o-color);
+      box-shadow: 0 0 18px rgba(77, 217, 255, 0.35);
+      transform: scale(1.06);
+    }
+
+    .score-label {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .score-label.x { color: var(--x-color); }
+    .score-label.o { color: var(--o-color); }
+
+    .score-value {
+      font-size: 2rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .score-divider {
+      color: var(--muted);
+      font-size: 1.4rem;
+      font-weight: 300;
+    }
+
+    /* ── Status Message ──────────────────────────────────────── */
+    .status {
+      font-size: 1.1rem;
+      font-weight: 600;
+      padding: 10px 24px;
+      border-radius: 30px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      min-width: 240px;
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+
+    .status.winner-x {
+      color: var(--x-color);
+      border-color: var(--x-color);
+      box-shadow: 0 0 20px rgba(255, 77, 109, 0.4);
+    }
+
+    .status.winner-o {
+      color: var(--o-color);
+      border-color: var(--o-color);
+      box-shadow: 0 0 20px rgba(77, 217, 255, 0.4);
+    }
+
+    .status.draw {
+      color: var(--win-glow);
+      border-color: var(--win-glow);
+      box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+    }
+
+    /* ── Board ───────────────────────────────────────────────── */
+    .board {
+      display: grid;
+      grid-template-columns: repeat({{ board_size }}, var(--cell-size));
+      grid-template-rows:    repeat({{ board_size }}, var(--cell-size));
+      gap: var(--gap);
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    /* ── Cell ────────────────────────────────────────────────── */
+    .cell {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(var(--cell-size) * 0.45);
+      font-weight: 900;
+      transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cell:hover:not(.taken):not(.disabled) {
+      background: var(--btn-hover);
+      transform: scale(1.05);
+    }
+
+    .cell.taken { cursor: default; }
+    .cell.disabled { cursor: not-allowed; }
+
+    .cell.x {
+      color: var(--x-color);
+      text-shadow: 0 0 12px rgba(255, 77, 109, 0.6);
+    }
+
+    .cell.o {
+      color: var(--o-color);
+      text-shadow: 0 0 12px rgba(77, 217, 255, 0.6);
+    }
+
+    /* ── Winning cell glow ───────────────────────────────────── */
+    .cell.win {
+      background: rgba(255, 215, 0, 0.12);
+      border-color: var(--win-glow);
+      box-shadow: 0 0 16px rgba(255, 215, 0, 0.5), inset 0 0 10px rgba(255, 215, 0, 0.1);
+      animation: pulse-win 0.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse-win {
+      from { box-shadow: 0 0 10px rgba(255, 215, 0, 0.4), inset 0 0 6px rgba(255, 215, 0, 0.1); }
+      to   { box-shadow: 0 0 26px rgba(255, 215, 0, 0.8), inset 0 0 14px rgba(255, 215, 0, 0.25); }
+    }
+
+    /* Pop-in animation for placed marks */
+    @keyframes pop-in {
+      0%   { transform: scale(0.4); opacity: 0; }
+      70%  { transform: scale(1.15); }
+      100% { transform: scale(1);   opacity: 1; }
+    }
+
+    .cell .mark {
+      display: inline-block;
+      animation: pop-in 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+    }
+
+    /* ── Buttons ─────────────────────────────────────────────── */
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    button {
+      padding: 10px 22px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--btn-bg);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s, border-color 0.2s;
+      letter-spacing: 0.5px;
+    }
+
+    button:hover {
+      background: var(--btn-hover);
+      border-color: var(--o-color);
+      transform: translateY(-2px);
+    }
+
+    button:active { transform: translateY(0); }
+
+    button.danger:hover {
+      border-color: var(--x-color);
+    }
+
+    /* ── Footer note ─────────────────────────────────────────── */
+    .note {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Tic Tac Toe</h1>
+  <p class="subtitle">5 × 5 board &nbsp;·&nbsp; get {{ win_length }} in a row to win</p>
+
+  <!-- Score board -->
+  <div class="scoreboard">
+    <div class="score-card active-x" id="card-x">
+      <div class="score-label x">X</div>
+      <div class="score-value" id="score-x">{{ scores['X'] }}</div>
+    </div>
+    <div class="score-divider">vs</div>
+    <div class="score-card" id="card-o">
+      <div class="score-label o">O</div>
+      <div class="score-value" id="score-o">{{ scores['O'] }}</div>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="status" id="status">Player <span id="turn-player">X</span>'s turn</div>
+
+  <!-- Board -->
+  <div class="board" id="board">
+    {% for r in range(board_size) %}
+      {% for c in range(board_size) %}
+        <div class="cell"
+             id="cell-{{ r }}-{{ c }}"
+             data-row="{{ r }}"
+             data-col="{{ c }}"
+             onclick="handleClick({{ r }}, {{ c }})">
+        </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button onclick="resetGame()">🔄 New Game</button>
+    <button class="danger" onclick="resetScores()">🗑️ Reset Scores</button>
+  </div>
+
+  <p class="note">Powered by Python (Flask) &nbsp;·&nbsp; 4-in-a-row wins</p>
+
+  <script>
+    // ── State ───────────────────────────────────────────────────
+    let currentPlayer  = 'X';
+    let gameOver       = false;
+
+    // ── Handle a cell click ─────────────────────────────────────
+    async function handleClick(row, col) {
+      if (gameOver) return;
+
+      const cell = document.getElementById(`cell-${row}-${col}`);
+      if (cell.classList.contains('taken')) return;
+
+      const res  = await fetch('/move', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ row, col })
+      });
+      const data = await res.json();
+      if (!data.success) return;
+
+      // Update board visually
+      renderBoard(data.board, data.win_cells || []);
+
+      // Update scores
+      document.getElementById('score-x').textContent = data.scores['X'];
+      document.getElementById('score-o').textContent = data.scores['O'];
+
+      if (data.game_over) {
+        gameOver = true;
+        if (data.draw) {
+          setStatus("It's a Draw! 🤝", 'draw');
+        } else {
+          setStatus(`Player ${data.winner} Wins! 🎉`, `winner-${data.winner.toLowerCase()}`);
+        }
+        highlightActiveCard(null);
+      } else {
+        currentPlayer = data.current_player;
+        setStatus(`Player <span id="turn-player">${currentPlayer}</span>'s turn`);
+        highlightActiveCard(currentPlayer);
+      }
+    }
+
+    // ── Render board ────────────────────────────────────────────
+    function renderBoard(board, winCells) {
+      const winSet = new Set(winCells.map(([r, c]) => `${r}-${c}`));
+
+      for (let r = 0; r < {{ board_size }}; r++) {
+        for (let c = 0; c < {{ board_size }}; c++) {
+          const cell  = document.getElementById(`cell-${r}-${c}`);
+          const value = board[r][c];
+
+          cell.innerHTML = '';
+          cell.className = 'cell';
+
+          if (value) {
+            const mark    = document.createElement('span');
+            mark.className = 'mark';
+            mark.textContent = value;
+            cell.appendChild(mark);
+            cell.classList.add('taken', value.toLowerCase());
+          }
+
+          if (winSet.has(`${r}-${c}`)) {
+            cell.classList.add('win');
+          }
+
+          if (gameOver && !value) {
+            cell.classList.add('disabled');
+          }
+        }
+      }
+    }
+
+    // ── Helpers ─────────────────────────────────────────────────
+    function setStatus(html, cls = '') {
+      const el = document.getElementById('status');
+      el.innerHTML = html;
+      el.className = 'status' + (cls ? ' ' + cls : '');
+    }
+
+    function highlightActiveCard(player) {
+      document.getElementById('card-x').className = 'score-card' + (player === 'X' ? ' active-x' : '');
+      document.getElementById('card-o').className = 'score-card' + (player === 'O' ? ' active-o' : '');
+    }
+
+    // ── Reset game (keep scores) ─────────────────────────────────
+    async function resetGame() {
+      const res  = await fetch('/reset', { method: 'POST' });
+      const data = await res.json();
+
+      gameOver      = false;
+      currentPlayer = 'X';
+
+      // Clear all cells
+      for (let r = 0; r < {{ board_size }}; r++) {
+        for (let c = 0; c < {{ board_size }}; c++) {
+          const cell = document.getElementById(`cell-${r}-${c}`);
+          cell.innerHTML = '';
+          cell.className = 'cell';
+        }
+      }
+
+      setStatus(`Player <span id="turn-player">X</span>'s turn`);
+      highlightActiveCard('X');
+    }
+
+    // ── Reset scores and game ────────────────────────────────────
+    async function resetScores() {
+      const res  = await fetch('/reset_scores', { method: 'POST' });
+      const data = await res.json();
+
+      document.getElementById('score-x').textContent = 0;
+      document.getElementById('score-o').textContent = 0;
+
+      gameOver      = false;
+      currentPlayer = 'X';
+
+      for (let r = 0; r < {{ board_size }}; r++) {
+        for (let c = 0; c < {{ board_size }}; c++) {
+          const cell = document.getElementById(`cell-${r}-${c}`);
+          cell.innerHTML = '';
+          cell.className = 'cell';
+        }
+      }
+
+      setStatus(`Player <span id="turn-player">X</span>'s turn`);
+      highlightActiveCard('X');
+    }
+  </script>
+</body>
+</html>
